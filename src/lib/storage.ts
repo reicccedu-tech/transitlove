@@ -1,10 +1,36 @@
 import { Day0Save } from "@/types/day0Types";
-import { DaySave } from "@/types/dayTypes";
-import {
-  GameSave,
-  PRE_MEETING_QUESTIONS,
-  SaveEnvelope,
-} from "@/types/game";
+import { DaySave, HeartMap, MemoryDigest } from "@/types/dayTypes";
+import { GameSave, PRE_MEETING_QUESTIONS, SaveEnvelope } from "@/types/game";
+import { getMaleCastNames } from "@/lib/characterRegistry";
+import { assembleFemaleCast } from "@/lib/femaleCastRegistry";
+import { safeSetItem } from "@/lib/safeStorage";
+
+/** 当前每日存档结构版本（A2 单轨化后为 2，旧档 version=1 一律隔离）。 */
+export const DAY_SAVE_VERSION = 2;
+
+/** 旧档已检测并提示过的一次性标记 key。 */
+export const LEGACY_SAVE_NOTIFIED_KEY = "ai-transit-love:legacy-save-notified";
+
+/** 随机整数 [min, max]（含端点），用于 A2 初始属性按区间生成。 */
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+/**
+ * 构造初始心动值表（A2 单轨化）。
+ * - 全部男嘉宾置 0；
+ * - 选定的「对X」（玩家前任）随机 30-50（docs/04 初始值）。
+ */
+function createInitialHeartMap(selectedXName?: string): HeartMap {
+  const heart: HeartMap = {};
+  for (const name of getMaleCastNames()) {
+    heart[name] = 0;
+  }
+  if (selectedXName && selectedXName in heart) {
+    heart[selectedXName] = randInt(30, 50);
+  }
+  return heart;
+}
 
 export const STORAGE_KEY = "ai-transit-love:mvp-save";
 export const DAY0_STORAGE_KEY = "ai-transit-love:day0-save";
@@ -75,6 +101,7 @@ export function createEmptyGameSave(): GameSave {
         answer: "",
       })),
     },
+    selectedFemaleCast: [],
   };
 }
 
@@ -108,7 +135,24 @@ export function saveLocalSave(save: SaveEnvelope) {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+  // 失败不再静默：safeSetItem 捕获配额错误并浮出 UI
+  safeSetItem(STORAGE_KEY, JSON.stringify(save));
+}
+
+/**
+ * P0-1: 确保 GameSave 中的 selectedFemaleCast 已初始化。
+ * 在 Day0Flow 初始化时调用，若女嘉宾名单为空则自动抽取并持久化。
+ */
+export function ensureFemaleCast(game: GameSave): GameSave {
+  if (game.selectedFemaleCast && game.selectedFemaleCast.length > 0) {
+    return game;
+  }
+  const maleNames = getMaleCastNames();
+  const cast = assembleFemaleCast(maleNames, game.ex.selectedMaleCast, {
+    excludeJobs: [game.player.job],
+    excludeMbti: [game.player.mbti],
+  });
+  return { ...game, selectedFemaleCast: cast };
 }
 
 export function createEmptyDay0Save(): Day0Save {
@@ -154,7 +198,7 @@ export function saveDay0Save(save: Day0Save) {
     return;
   }
 
-  window.localStorage.setItem(
+  safeSetItem(
     DAY0_STORAGE_KEY,
     JSON.stringify({
       ...save,
@@ -163,21 +207,22 @@ export function saveDay0Save(save: Day0Save) {
   );
 }
 
-export function createEmptyDay1Save(day = 1): DaySave {
+export function createEmptyDay1Save(day = 1, selectedXName?: string): DaySave {
+  const heart = createInitialHeartMap(selectedXName);
   return {
-    version: 1,
+    version: DAY_SAVE_VERSION,
     day,
     phase: "idle",
     stats: {
       currentDay: day,
-      xAffection: 5,
-      emotionalEnergy: 50,
+      heart,
+      emotionalEnergy: randInt(70, 85),
       xIntel: 0,
-      audienceAffinity: 50,
+      audienceAffinity: randInt(40, 60),
       trust: 50,
-      vulnerability: 40,
       jealousy: 0,
-      highestAffectionTarget: "",
+      highestAffectionTarget:
+        selectedXName && selectedXName in heart ? selectedXName : "",
     },
     narrative: null,
     heartSignal: {
@@ -219,14 +264,18 @@ export function loadDaySave(day: number): DaySave | null {
   const normalizedDay = normalizeDay(day);
   const raw =
     window.localStorage.getItem(`${DAY_SAVE_PREFIX}${normalizedDay}`) ??
-    (normalizedDay === 1 ? window.localStorage.getItem(DAY1_STORAGE_KEY) : null);
+    (normalizedDay === 1
+      ? window.localStorage.getItem(DAY1_STORAGE_KEY)
+      : null);
   if (!raw) {
     return null;
   }
 
   try {
     const parsed = JSON.parse(raw) as DaySave;
-    if (!parsed || parsed.version !== 1) {
+    // A2 单轨化：仅接受 version=2 的存档；旧档（version=1 或缺失）直接隔离，
+    // 不做有损迁移（单标量 xAffection 无法还原成 6 人各自心动）。
+    if (!parsed || parsed.version !== DAY_SAVE_VERSION) {
       return null;
     }
     const defaults = createEmptyDay1Save(normalizedDay);
@@ -273,18 +322,79 @@ export function saveDaySave(save: DaySave) {
     updatedAt: new Date().toISOString(),
   };
 
-  window.localStorage.setItem(CURRENT_DAY_KEY, String(normalizedDay));
-  window.localStorage.setItem(
-    `${DAY_SAVE_PREFIX}${normalizedDay}`,
-    JSON.stringify(normalizedSave),
-  );
+  // 失败不再静默：任一写入失败都会经 safeSetItem 浮出 UI（配额超限等）
+  const serialized = JSON.stringify(normalizedSave);
+  safeSetItem(CURRENT_DAY_KEY, String(normalizedDay));
+  safeSetItem(`${DAY_SAVE_PREFIX}${normalizedDay}`, serialized);
   if (normalizedDay === 1) {
-    window.localStorage.setItem(DAY1_STORAGE_KEY, JSON.stringify(normalizedSave));
+    safeSetItem(DAY1_STORAGE_KEY, serialized);
   }
 }
 
 function normalizeDay(day: number) {
   return Math.max(1, Math.min(21, Math.round(day)));
+}
+
+/**
+ * 收集 Day1..currentDay-1 已生成的每日纪要（A6 记忆压缩·慢变中段）。
+ * 按天升序返回，缺失的天自动跳过；用于"上下文三段式重排"的中段注入。
+ */
+export function collectPriorDigests(currentDay: number): MemoryDigest[] {
+  const digests: MemoryDigest[] = [];
+  const upper = normalizeDay(currentDay);
+  for (let d = 1; d < upper; d++) {
+    const save = loadDaySave(d);
+    if (save?.memoryDigest) {
+      digests.push(save.memoryDigest);
+    }
+  }
+  return digests;
+}
+
+/**
+ * 检测 localStorage 中是否存在「旧版本」每日存档（version !== 2）。
+ * 用于在 UI 给出一次性升级提示，并提供导出逃生口（saveManager.exportSave）。
+ * 注意：仅探测，不读取/不删除任何数据。
+ */
+export function hasLegacyDaySave(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  for (let i = 0; i < window.localStorage.length; i++) {
+    const key = window.localStorage.key(i);
+    if (!key) continue;
+    if (!(key.startsWith(DAY_SAVE_PREFIX) || key === DAY1_STORAGE_KEY)) {
+      continue;
+    }
+    const raw = window.localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as { version?: number };
+      if (parsed?.version !== DAY_SAVE_VERSION) {
+        return true;
+      }
+    } catch {
+      // 解析失败视为无效旧档
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 旧档升级提示是否已展示过（一次性）。 */
+export function wasLegacySaveNotified(): boolean {
+  if (typeof window === "undefined") {
+    return true;
+  }
+  return window.localStorage.getItem(LEGACY_SAVE_NOTIFIED_KEY) === "1";
+}
+
+/** 标记旧档升级提示已展示。 */
+export function markLegacySaveNotified(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  safeSetItem(LEGACY_SAVE_NOTIFIED_KEY, "1");
 }
 
 function mergeWithDefaults(data: GameSave): GameSave {
@@ -344,10 +454,7 @@ export function saveMessageHistory(history: MessageHistory) {
     return;
   }
 
-  window.localStorage.setItem(
-    MESSAGE_HISTORY_KEY,
-    JSON.stringify(history),
-  );
+  safeSetItem(MESSAGE_HISTORY_KEY, JSON.stringify(history));
 }
 
 export function addReceivedMessage(day: number, content: string) {

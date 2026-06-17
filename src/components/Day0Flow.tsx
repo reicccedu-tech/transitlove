@@ -11,19 +11,18 @@ import {
   Video,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import {
-  createChatCompletion,
-  getChatCompletionContent,
-} from "@/lib/ai";
+import { createChatCompletion, getChatCompletionContent } from "@/lib/ai";
 import {
   buildDay0InitialMessages,
   buildDay0SummaryMessages,
 } from "@/lib/day0Prompt";
 import {
   createEmptyDay0Save,
+  ensureFemaleCast,
   loadDay0Save,
   loadLocalSave,
   saveDay0Save,
+  saveLocalSave,
 } from "@/lib/storage";
 import {
   Day0InitialAiResponse,
@@ -55,7 +54,16 @@ export function Day0Flow({
 
   useEffect(() => {
     const localSave = loadLocalSave();
-    setGame(localSave?.data ?? null);
+    if (localSave?.data) {
+      // P0-1: 确保女嘉宾名单已初始化
+      const updated = ensureFemaleCast(localSave.data);
+      if (updated !== localSave.data) {
+        saveLocalSave({ ...localSave, data: updated });
+      }
+      setGame(updated);
+    } else {
+      setGame(null);
+    }
     setDay0(loadDay0Save() ?? createEmptyDay0Save());
     setHydrated(true);
   }, []);
@@ -75,10 +83,10 @@ export function Day0Flow({
 
     return Boolean(
       game.api.baseUrl.trim() &&
-        game.api.apiKey.trim() &&
-        game.api.model.trim() &&
-        game.player.name.trim() &&
-        game.ex.selectedMaleCast.trim(),
+      game.api.apiKey.trim() &&
+      game.api.model.trim() &&
+      game.player.name.trim() &&
+      game.ex.selectedMaleCast.trim(),
     );
   }, [game]);
 
@@ -111,11 +119,12 @@ export function Day0Flow({
         version: 1,
         phase: "initial-generated",
         initial,
-        postMeetingInterviewAnswers:
-          initial.postMeetingInterviewQuestions.map((question) => ({
+        postMeetingInterviewAnswers: initial.postMeetingInterviewQuestions.map(
+          (question) => ({
             question,
             answer: "",
-          })),
+          }),
+        ),
         day0Summary: "",
         rawInitialResponse: text,
         updatedAt: new Date().toISOString(),
@@ -125,8 +134,8 @@ export function Day0Flow({
         ...previous,
         error:
           error instanceof Error
-            ? error.message
-            : "Day0剧情生成失败，请检查模型返回。",
+            ? "Day0录制素材整理失败，请稍后重试。"
+            : "Day0录制素材整理失败，请稍后重试。",
       }));
     } finally {
       setBusy(null);
@@ -142,10 +151,9 @@ export function Day0Flow({
           : previous.phase,
       day0Summary:
         previous.phase === "summary-generated" ? "" : previous.day0Summary,
-      postMeetingInterviewAnswers:
-        previous.postMeetingInterviewAnswers.map((item, itemIndex) =>
-          itemIndex === index ? { ...item, answer } : item,
-        ),
+      postMeetingInterviewAnswers: previous.postMeetingInterviewAnswers.map(
+        (item, itemIndex) => (itemIndex === index ? { ...item, answer } : item),
+      ),
     }));
   }
 
@@ -173,7 +181,7 @@ export function Day0Flow({
       const parsed = parseJsonPayload<Day0SummaryAiResponse>(text);
 
       if (!parsed.day0Summary?.trim()) {
-        throw new Error("模型没有返回Day0总结正文。");
+        throw new Error("Day0总结素材不完整，正在重新整理…");
       }
 
       setDay0((previous) => ({
@@ -188,8 +196,8 @@ export function Day0Flow({
         ...previous,
         error:
           error instanceof Error
-            ? error.message
-            : "Day0总结生成失败，请检查模型返回。",
+            ? "Day0总结素材整理失败，请稍后重试。"
+            : "Day0总结素材整理失败，请稍后重试。",
       }));
     } finally {
       setBusy(null);
@@ -264,7 +272,7 @@ export function Day0Flow({
               type="button"
               onClick={generateInitialDay0}
               disabled={busy !== null}
-              className="primary-button inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+              className="primary-button press-feedback inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
             >
               {busy === "initial" ? (
                 <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -329,7 +337,7 @@ export function Day0Flow({
                   <button
                     type="button"
                     onClick={onEnterDay1}
-                    className="primary-button inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+                    className="primary-button press-feedback inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
                   >
                     进入Day1
                     <Play className="h-4 w-4" aria-hidden="true" />
@@ -406,7 +414,7 @@ function SceneCard({
   body: string;
 }) {
   return (
-    <article className="glass-quiet rounded-xl p-5">
+    <article className="glass-quiet anim-fade-in-up rounded-xl p-5">
       <div className="mb-4 flex items-start gap-3">
         <span className="step-dot flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
           {icon}
@@ -437,16 +445,14 @@ function InterviewPanel({
   onGenerateSummary: () => void;
 }) {
   return (
-    <section className="glass-quiet rounded-xl p-5">
+    <section className="glass-quiet anim-fade-in-up rounded-xl p-5">
       <div className="mb-5 flex items-start gap-3">
         <span className="step-dot flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
           <ClipboardPenLine className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
           <p className="text-sm font-semibold text-[#776579]">Interview</p>
-          <h2 className="mt-1 text-xl font-semibold text-ink">
-            见面后采访
-          </h2>
+          <h2 className="mt-1 text-xl font-semibold text-ink">见面后采访</h2>
         </div>
       </div>
       <div className="grid gap-4">
@@ -469,7 +475,7 @@ function InterviewPanel({
         type="button"
         onClick={onGenerateSummary}
         disabled={!complete || busy !== null}
-        className="primary-button mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+        className="primary-button press-feedback mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
       >
         {busy === "summary" ? (
           <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -492,7 +498,7 @@ function parseJsonPayload<T>(text: string): T {
   const end = withoutFence.lastIndexOf("}");
 
   if (start === -1 || end === -1 || end <= start) {
-    throw new Error("模型返回的内容不是JSON对象。");
+    throw new Error("节目素材格式异常，正在重新整理…");
   }
 
   return JSON.parse(withoutFence.slice(start, end + 1)) as T;

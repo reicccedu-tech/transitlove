@@ -26,7 +26,12 @@ export async function POST(request: Request) {
     return jsonError(400, "请提供 Base URL、API Key、Model 和 messages。");
   }
 
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+
   try {
+    const controller = new AbortController();
+    timeout = setTimeout(() => controller.abort(), 120_000);
+
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -39,7 +44,9 @@ export async function POST(request: Request) {
         temperature: body.temperature ?? 0.9,
         max_tokens: body.max_tokens,
       }),
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
     const responseBody = await readResponseBody(response);
 
     if (!response.ok) {
@@ -56,8 +63,15 @@ export async function POST(request: Request) {
           response.headers.get("content-type") ?? "application/json",
       },
     });
-  } catch {
-    return jsonError(502, "本地代理无法连接外部 API，请检查 Base URL 或网络状态。");
+  } catch (error) {
+    clearTimeout(timeout);
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return jsonError(504, "AI请求超时，请检查网络或稍后重试。");
+    }
+    return jsonError(
+      502,
+      "本地代理无法连接外部 API，请检查 Base URL 或网络状态。",
+    );
   }
 }
 

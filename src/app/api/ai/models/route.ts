@@ -21,13 +21,20 @@ export async function POST(request: Request) {
     return jsonError(400, "请提供 Base URL 和 API Key。");
   }
 
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+
   try {
+    const controller = new AbortController();
+    timeout = setTimeout(() => controller.abort(), 30_000);
+
     const response = await fetch(`${baseUrl}/models`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
     const responseBody = await readResponseBody(response);
 
     if (!response.ok) {
@@ -45,7 +52,11 @@ export async function POST(request: Request) {
       },
     });
   } catch {
-    return jsonError(502, "本地代理无法连接外部 API，请检查 Base URL 或网络状态。");
+    if (timeout) clearTimeout(timeout);
+    return jsonError(
+      502,
+      "本地代理无法连接外部 API，请检查 Base URL 或网络状态。",
+    );
   }
 }
 

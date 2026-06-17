@@ -1,0 +1,315 @@
+/* ============================================================
+   motion.css — 动效令牌与工具类
+   依据 docs/08_UI设计规范.md v2 §4（动效规范）/ §5.5（长文节奏）/ §十二（悬念节奏）。
+   原则：只动 transform/opacity；微交互 150-300ms；
+   入场 ease-out、出场 ease-in（出场约为入场 60-70%）；
+   把动效预算花在高光时刻；全程尊重 prefers-reduced-motion。
+   ============================================================ */
+
+:root {
+  /* ===== 时长令牌 ===== */
+  --dur-instant: 100ms; /* 按钮按压反馈下限 */
+  --dur-micro: 180ms; /* 微交互（hover/按压/输入聚焦） */
+  --dur-base: 240ms; /* 标准入场 */
+  --dur-enter: 300ms; /* 较重入场（卡片/抽屉） */
+  --dur-transition: 400ms; /* 复杂转场上限 */
+  --dur-suspense: 1200ms; /* 悬念等待态（1-1.5s，禁止 >2s） */
+
+  /* ===== 缓动曲线 ===== */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* 入场：先快后稳 */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45); /* 出场 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 弹簧回弹（心动缩放） */
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1); /* 通用柔和 */
+
+  /* ===== 错峰（stagger）步进 ===== */
+  --stagger-step: 40ms; /* 列表/段落逐项 30-50ms 错峰 */
+}
+
+/* ============================================================
+   §4 入场动效（剧情段落 / 卡片 / 列表项）
+   配合 .stagger-parent + --i 自定义序号实现逐项错峰。
+   ============================================================ */
+.anim-fade-in {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+
+.anim-fade-in-up {
+  animation: fade-in-up var(--dur-enter) var(--ease-out) both;
+}
+
+.anim-scale-in {
+  animation: scale-in var(--dur-enter) var(--ease-spring) both;
+}
+
+/* 抽屉/面板：从下方滑入（底部抽屉主呈现方式 §7.4） */
+.anim-slide-up {
+  animation: slide-up var(--dur-enter) var(--ease-out) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 逐项错峰：父级加 .stagger-parent，子项设 style="--i:0/1/2…" */
+.stagger-parent > * {
+  animation: fade-in-up var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * var(--stagger-step));
+}
+
+/* ============================================================
+   §4 高光时刻：心动短信发送（信封轻微心跳缩放 0.95→1.05）
+   ============================================================ */
+.anim-heartbeat {
+  animation: heartbeat 360ms var(--ease-spring);
+}
+
+@keyframes heartbeat {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.95);
+  }
+  70% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 心动短信"信封飞出"：轻微心跳后向上托起、缩小并淡出（送达感）。
+   只动 transform/opacity；配合 JS 在发送瞬间临时加 .is-sending 到信封元素。 */
+.anim-envelope-out {
+  animation: envelope-out 560ms var(--ease-in) both;
+}
+
+@keyframes envelope-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  22% {
+    transform: translateY(2px) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.82);
+  }
+}
+
+/* §7.6 "X 选择了您"揭示：暖光晕渐亮 + 缩放回弹 */
+.anim-reveal-chosen {
+  animation: reveal-chosen 520ms var(--ease-spring) both;
+}
+
+@keyframes reveal-chosen {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* "未选择您"：不变红，降饱和下沉渐隐（酸涩抽离，见 §十二） */
+.anim-reveal-unchosen {
+  animation: reveal-unchosen 600ms var(--ease-out) both;
+}
+
+@keyframes reveal-unchosen {
+  0% {
+    opacity: 0;
+    filter: saturate(1);
+    transform: translateY(-2px);
+  }
+  100% {
+    opacity: 0.92;
+    filter: saturate(0.7) hue-rotate(-8deg);
+    transform: translateY(2px);
+  }
+}
+
+/* 悬念等待态：心跳省略号 / 呼吸光点（1-1.5s） */
+.anim-suspense-pulse {
+  animation: suspense-pulse var(--dur-suspense) var(--ease-soft) infinite;
+}
+
+@keyframes suspense-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+/* ============================================================
+   §3 背景流动光斑（blur 大色斑，transform 驱动，GPU 合成层）
+   §10 性能：用 will-change，控制在合成层
+   ============================================================ */
+.bg-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  will-change: transform;
+  pointer-events: none;
+  animation: blob-drift 24s var(--ease-soft) infinite alternate;
+}
+
+.bg-blob--rose {
+  background: radial-gradient(circle, var(--pink-300), transparent 70%);
+}
+.bg-blob--sky {
+  background: radial-gradient(circle, var(--blue-300), transparent 70%);
+  animation-duration: 30s;
+  animation-delay: -6s;
+}
+.bg-blob--lavender {
+  background: radial-gradient(circle, var(--purple-200), transparent 70%);
+  animation-duration: 27s;
+  animation-delay: -12s;
+}
+
+@keyframes blob-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -3%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-3%, 4%, 0) scale(0.96);
+  }
+}
+
+/* 夜间/失温场景：光斑变暗变慢（§十二 失温处理 / 夜间暧昧） */
+[data-scene="night"] .bg-blob {
+  opacity: 0.32;
+  animation-duration: 40s;
+}
+
+/* 失温瞬间：光斑骤减速近静止（配合 JS 临时加 .is-chilling 到光斑容器） */
+.is-chilling .bg-blob {
+  animation-play-state: paused;
+  opacity: 0.28;
+  transition: opacity 320ms var(--ease-out);
+}
+
+/* ============================================================
+   §5 加载等待：骨架屏 shimmer（剧情卡片形状微光占位）
+   ============================================================ */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-surface-glass-quiet);
+  border-radius: var(--card-radius);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ============================================================
+   §8 按钮按压反馈（轻微 scale + 阴影变化在组件类里）
+   通用按压工具类
+   ============================================================ */
+.press-feedback {
+  transition:
+    transform var(--dur-micro) var(--ease-soft),
+    box-shadow var(--dur-micro) var(--ease-soft),
+    filter var(--dur-micro) var(--ease-soft);
+}
+.press-feedback:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ============================================================
+   §4 / §九 prefers-reduced-motion 降级：
+   入场动效改为直接显示；光斑停止流动；shimmer 静止。
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-in,
+  .anim-fade-in-up,
+  .anim-scale-in,
+  .anim-slide-up,
+  .anim-heartbeat,
+  .anim-reveal-chosen,
+  .anim-reveal-unchosen,
+  .stagger-parent > * {
+    animation: none;
+  }
+
+  .anim-suspense-pulse,
+  .bg-blob,
+  .skeleton::after {
+    animation: none;
+  }
+
+  .press-feedback {
+    transition: none;
+  }
+}

@@ -26,6 +26,7 @@ export function HeartMessagePanel({
 }: HeartMessagePanelProps) {
   const [history, setHistory] = useState<MessageHistory>({ messages: [] });
   const [showHistory, setShowHistory] = useState(false);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     const saved = loadMessageHistory();
@@ -33,8 +34,8 @@ export function HeartMessagePanel({
   }, []);
 
   const handleSend = () => {
-    if (!recipient.trim() || !content.trim()) return;
-    
+    if (!recipient.trim() || !content.trim() || sending) return;
+
     const newHistory: MessageHistory = {
       messages: [
         ...history.messages,
@@ -47,11 +48,25 @@ export function HeartMessagePanel({
         },
       ],
     };
-    
+
     saveMessageHistory(newHistory);
     setHistory(newHistory);
     onSaveHistory?.();
-    onComplete();
+
+    // 高光时刻：信封飞出动效播完再交还流程。
+    // prefers-reduced-motion 用户跳过等待，立即完成。
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      onComplete();
+      return;
+    }
+    setSending(true);
+    window.setTimeout(() => {
+      setSending(false);
+      onComplete();
+    }, 560);
   };
 
   const isReady = recipient.trim() && content.trim();
@@ -61,10 +76,12 @@ export function HeartMessagePanel({
   );
 
   return (
-    <section className="glass-panel rounded-xl p-5">
+    <section className="glass-panel anim-fade-in-up rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Heart className="h-5 w-5 text-[#f472b6]" />
+          <Heart
+            className={`h-5 w-5 text-[#f472b6] ${sending ? "anim-heartbeat" : ""}`}
+          />
           <h3 className="text-lg font-semibold text-[#312938]">心动短信</h3>
         </div>
         <button
@@ -156,11 +173,11 @@ export function HeartMessagePanel({
 
       <button
         onClick={handleSend}
-        disabled={!isReady}
-        className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+        disabled={!isReady || sending}
+        className="press-feedback mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        <Send className="h-5 w-5" />
-        发送心动短信
+        <Send className={`h-5 w-5 ${sending ? "anim-envelope-out" : ""}`} />
+        {sending ? "送达中…" : "发送心动短信"}
       </button>
 
       <div className="mt-3 flex items-center justify-center gap-2 text-xs text-[#8b7a8c]">

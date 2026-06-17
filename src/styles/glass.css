@@ -1,0 +1,159 @@
+/* ============================================================
+   glass.css — 毛玻璃拟态（Glassmorphism）卡片与表面类
+   依据 docs/08 §1（可读性红线）/ §三 / §十二（失温处理）。
+   可读性红线：正文阅读卡片不透明度不得低于 0.85。
+   ============================================================ */
+
+/* 通用毛玻璃卡片（悬浮信息层，非长文正文） */
+.glass-card {
+    border: var(--glass-border);
+    background: var(--color-surface-glass);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--card-radius);
+    backdrop-filter: blur(var(--glass-blur-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+}
+
+/* 正文阅读卡片（剧情长文）：强不透明面，保证对比度 ≥4.5:1 */
+.glass-card-strong {
+    border: var(--glass-border);
+    background: var(--color-surface-glass-strong);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--card-radius);
+    backdrop-filter: blur(var(--glass-blur-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+}
+
+/* 弱化容器（提示条、次级面板，不承载长文） */
+.glass-quiet-card {
+    border: 1px solid rgba(255, 255, 255, 0.48);
+    background: var(--color-surface-glass-quiet);
+    border-radius: var(--card-radius);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+/* 模态 / 抽屉遮罩：40-60% 黑 + 背景模糊（毛玻璃语义：模糊=可关闭的下层） */
+.glass-scrim {
+    background: rgba(20, 16, 32, 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+/* 底部抽屉容器（模块内容呈现，docs/08 §7 主界面 / 评审推荐方案） */
+.glass-sheet {
+    border-top: var(--glass-border);
+    background: var(--color-surface-glass-strong);
+    box-shadow: 0 -18px 60px rgba(78, 63, 92, 0.18);
+    border-radius: 20px 20px 0 0;
+    backdrop-filter: blur(var(--glass-blur-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+}
+
+/* ============================================================
+   §7 X视角 / §十二 夜间暧昧：X Room 暗场舞台
+   揭示瞬间由演播室亮调平滑过渡到夜间亲密暗调（只过渡 background/color）。
+   属性选择器特异性高于 .glass-panel，确保夜间底色可覆盖。
+   ============================================================ */
+.reveal-stage {
+    transition:
+        background 520ms var(--ease-out),
+        color 520ms var(--ease-out),
+        border-color 520ms var(--ease-out);
+}
+
+.reveal-stage[data-scene="night"] {
+    background: linear-gradient(158deg, var(--night-bg-1), var(--night-bg-2));
+    border-color: var(--night-border);
+    color: var(--night-text-primary);
+}
+
+/* 夜间舞台内的信息卡（暗调毛玻璃，文字转浅，保持粉蓝紫色域不变红黑） */
+.reveal-card-night {
+    background: var(--night-surface);
+    border: 1px solid var(--night-border);
+    border-radius: var(--card-radius);
+}
+
+/* ============================================================
+   §十二 情绪张力：失温处理（撞见 / 被拒 / 修罗场）
+   思路："褪色 / 失温 / 抽离"而非"红色警报"——
+   把梦幻暖调暂时抽走，仍在粉蓝紫色域内做饱和/色温调制。
+   只动 filter/opacity，可中断，尊重 reduced-motion。
+   ============================================================ */
+
+/* 一次性"心一沉"：去饱和 + 冷色温偏移，附加在场景容器上 */
+.scene-chill {
+    filter: saturate(0.65) brightness(0.96) hue-rotate(-6deg);
+    transition: filter 320ms ease-out;
+}
+
+/* 撞见瞬间的短促刺痛脉冲（≤300ms，不刷屏；配合 JS 临时添加/移除） */
+.is-heartbreak {
+    animation: heartbreak-pulse 300ms ease-out;
+}
+
+@keyframes heartbreak-pulse {
+    0% {
+        filter: saturate(1) blur(0);
+        transform: translateY(0);
+    }
+    45% {
+        filter: saturate(0.55) blur(1.5px);
+        transform: translateY(3px);
+    }
+    100% {
+        filter: saturate(0.7) blur(0);
+        transform: translateY(0);
+    }
+}
+
+/* 危险情绪数值反馈（情感能量暴跌）：克制下坠 + 震颤，仅 transform/opacity */
+.value-drop {
+    color: var(--color-danger);
+    animation: value-drop 420ms ease-out;
+}
+
+@keyframes value-drop {
+    0% {
+        transform: translateY(-2px);
+        opacity: 0.4;
+    }
+    30% {
+        transform: translateY(2px) translateX(-1px);
+    }
+    60% {
+        transform: translateY(1px) translateX(1px);
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* ============================================================
+   P1-5 剧情正文字号提升：统一叙事文本类
+   docs/08 §2/§5.5：正文 16px 起（移动端避免 iOS 自动缩放），
+   桌面端 17px，行高 1.75，长文阅读舒适度优先。
+   ============================================================ */
+.narrative-text {
+    font-size: 16px;
+    line-height: 1.75;
+    color: var(--color-text-primary);
+}
+
+@media (min-width: 768px) {
+    .narrative-text {
+        font-size: 17px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scene-chill {
+        transition: none;
+    }
+    .is-heartbreak,
+    .value-drop {
+        animation: none;
+    }
+}

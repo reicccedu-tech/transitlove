@@ -1,0 +1,19 @@
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+export default defineConfig({
+  test: {
+    environment: "node",
+    setupFiles: ["./test/setup.ts"],
+    include: ["test/**/*.test.ts", "src/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/core/**/*.ts", "src/lib/storage.ts"],
+    },
+  },
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+});

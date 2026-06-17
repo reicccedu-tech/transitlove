@@ -1,0 +1,471 @@
+/* ============================================================
+   modules.css — 底部功能按钮区 + 底部抽屉（Bottom Sheet）
+   依据 docs/08_UI设计规范.md v2 §4（底部功能按钮区 / 模块呈现容器）
+   与 §7（X视角近全屏暗场）/ §十二（失温·夜间）。
+   复用 glass.css 的 .glass-sheet / .glass-scrim，tokens.css 的语义令牌。
+   结构性图标用 SVG（Lucide），徽标克制，触摸目标 ≥44px。
+   ============================================================ */
+
+/* ===== 底部功能按钮区 ===== */
+.action-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    justify-content: center;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: var(--glass-border);
+    background: var(--color-surface-glass-strong);
+    box-shadow: 0 -14px 44px rgba(78, 63, 92, 0.16);
+    backdrop-filter: blur(var(--glass-blur-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong));
+    /* 长文阅读时上滑收起：只动 transform（§4 / §7.4） */
+    transition: transform var(--dur-enter, 300ms) var(--ease-out, ease);
+    will-change: transform;
+}
+
+/* 收起态：滑出视口下方（下滑/触底时由 JS 移除 --hidden 浮现） */
+.action-bar.is-hidden {
+    transform: translateY(calc(100% + 24px));
+}
+
+.action-bar__inner {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    max-width: 720px;
+}
+
+/* 查看类 / 生成类 两组视觉分组，中间用细分隔 */
+.action-bar__group {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+}
+
+.action-bar__group + .action-bar__group {
+    position: relative;
+    padding-left: 12px;
+}
+
+.action-bar__group + .action-bar__group::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 14%;
+    bottom: 14%;
+    width: 1px;
+    background: var(--color-border-input);
+}
+
+/* 单个功能按钮：图标 + 文字标签（禁止纯图标导航） */
+.action-btn {
+    position: relative;
+    flex: 1;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--button-radius);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.action-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--color-text-primary);
+}
+
+/* 生成类（消耗 API、产生新内容）：用强调色相区分 */
+.action-btn--generate {
+    color: var(--color-text-secondary);
+}
+
+.action-btn--generate .action-btn__icon {
+    color: var(--color-accent);
+}
+
+/* 当前激活模块的视觉指示 */
+.action-btn.is-active {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: var(--color-border-glass);
+    color: var(--color-text-primary);
+}
+
+.action-btn.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--button-bg);
+}
+
+.action-btn:disabled {
+    opacity: 0.55;
+}
+
+.action-btn__icon {
+    display: inline-flex;
+}
+
+/* 生成中：图标轻微脉冲（仅 opacity，尊重 reduced-motion） */
+.action-btn.is-generating .action-btn__icon {
+    animation: action-pulse 1100ms var(--ease-soft, ease) infinite;
+}
+
+@keyframes action-pulse {
+    0%,
+    100% {
+        opacity: 0.5;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+/* ===== 未读 / 新内容徽标（克制：粉圆点；有数量时为数字徽标） ===== */
+.action-badge {
+    position: absolute;
+    top: 2px;
+    right: calc(50% - 18px);
+    min-width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 2px var(--color-surface-glass-strong);
+}
+
+.action-badge--count {
+    top: 0;
+    right: calc(50% - 22px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1;
+}
+
+/* ===== 底部抽屉（Bottom Sheet）===== */
+.sheet-root {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.sheet-scrim {
+    position: absolute;
+    inset: 0;
+}
+
+.sheet-panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    max-height: 82vh;
+    padding: 8px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    /* .glass-sheet 提供毛玻璃面 + 顶部圆角 + 上抛阴影 */
+}
+
+/* X视角：近全屏沉浸暗场（情绪冲击强的内容，§7 / §十二） */
+.sheet-panel--full {
+    max-height: 94vh;
+    height: 94vh;
+    border-radius: 20px 20px 0 0;
+}
+
+/* 抓手（可拖拽下滑关闭的提示） */
+.sheet-handle {
+    align-self: center;
+    width: 40px;
+    height: 4px;
+    margin: 4px 0 10px;
+    border-radius: 999px;
+    background: var(--color-text-muted);
+    flex-shrink: 0;
+    cursor: grab;
+    touch-action: none;
+}
+
+.sheet-handle:active {
+    cursor: grabbing;
+}
+
+.sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.sheet-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.sheet-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border-glass);
+    background: var(--color-surface-glass-quiet);
+    color: var(--color-text-secondary);
+}
+
+.sheet-close:hover {
+    color: var(--color-text-primary);
+}
+
+.sheet-body {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+/* X视角暗场抽屉内容的夜间文字色（§7 / §十二）
+   data-scene="night" 在 sheet-root 上，CSS 变量自动 cascade。
+   此处兜底：确保 sheet 标题/关闭按钮/抓手在夜间有足够对比度。 */
+[data-scene="night"] .sheet-title {
+    color: var(--night-text-primary);
+}
+
+[data-scene="night"] .sheet-close {
+    color: var(--night-text-secondary);
+    border-color: var(--night-border);
+    background: rgba(40, 36, 64, 0.6);
+}
+
+[data-scene="night"] .sheet-handle {
+    background: var(--night-text-secondary);
+}
+
+/* 拖拽跟手时禁用过渡，松手后恢复 */
+.sheet-panel.is-dragging {
+    transition: none !important;
+}
+
+/* ===== 心动短信揭示条（§6 / §7.6 / §十二 三拍揭示）===== */
+.reveal-signal {
+    border-radius: var(--card-radius);
+}
+
+/* 选择了您：暖粉光晕（不喧宾夺主，留给高光时刻） */
+.reveal-signal--chosen {
+    box-shadow:
+        0 0 0 1px var(--color-accent-soft),
+        0 10px 30px rgba(244, 114, 182, 0.22);
+}
+
+/* 未选择您：不变红，持久轻去饱和 + 冷偏移（"酸涩抽离"而非"报错"） */
+.reveal-signal--unchosen {
+    filter: saturate(0.72) hue-rotate(-6deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .action-bar {
+        transition: none;
+    }
+    .action-btn.is-generating .action-btn__icon {
+        animation: none;
+    }
+}
+
+/* ============================================================
+   P1-6 观察室聊天气泡瀑布流（docs/08 §7.7 / docs/11 §4）
+   头像卡片横排 + 多嘉宾轮番发言气泡 + 观点冲突对位排版
+   ============================================================ */
+
+.obs-host-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+}
+.obs-host-row::-webkit-scrollbar {
+    display: none;
+}
+
+.obs-host-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 64px;
+    flex-shrink: 0;
+}
+
+.obs-host-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--white);
+    border: 2px solid var(--color-border-glass);
+    box-shadow: 0 2px 8px rgba(78, 63, 92, 0.12);
+    flex-shrink: 0;
+}
+
+.obs-host-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-align: center;
+    line-height: 1.2;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.obs-host-role {
+    font-size: 10px;
+    color: var(--color-text-muted);
+}
+
+.obs-chat-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.obs-bubble {
+    max-width: 88%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    border-bottom-left-radius: 4px;
+    background: var(--color-surface-glass);
+    border: 1px solid var(--color-border-glass);
+    box-shadow: 0 2px 8px rgba(78, 63, 92, 0.06);
+}
+
+/* 交替气泡：靠右 + 不同底色，模拟多人讨论 */
+.obs-bubble:nth-child(even) {
+    align-self: flex-end;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 4px;
+    background: linear-gradient(
+        135deg,
+        rgba(255, 182, 193, 0.15),
+        rgba(216, 191, 216, 0.15)
+    );
+}
+
+.obs-bubble-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+.obs-bubble-speaker {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-accent);
+}
+
+.obs-bubble-role {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(216, 191, 216, 0.2);
+    color: var(--color-text-secondary);
+}
+
+.obs-bubble-text {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--color-text-primary);
+}
+
+.obs-bubble-time {
+    font-size: 10px;
+    color: var(--color-text-muted);
+    margin-top: 4px;
+    text-align: right;
+}
+
+/* 今日名场面 / 预测 独立卡片 */
+.obs-section-card {
+    padding: 12px 14px;
+    border-radius: var(--card-radius);
+    border: 1px solid var(--color-border-glass);
+}
+
+.obs-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--color-accent);
+    margin-bottom: 6px;
+}
+
+.obs-section-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+}
+
+/* 夜间场景兜底 */
+[data-scene="night"] .obs-bubble {
+    background: var(--night-surface);
+    border-color: var(--night-border);
+}
+
+[data-scene="night"] .obs-bubble:nth-child(even) {
+    background: linear-gradient(
+        135deg,
+        rgba(255, 182, 193, 0.08),
+        rgba(216, 191, 216, 0.08)
+    );
+}
+
+[data-scene="night"] .obs-bubble-text {
+    color: var(--night-text-primary);
+}
+
+[data-scene="night"] .obs-host-avatar {
+    border-color: var(--night-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .obs-host-row,
+    .obs-chat-flow,
+    .obs-bubble,
+    .obs-section-card {
+        animation: none;
+    }
+}

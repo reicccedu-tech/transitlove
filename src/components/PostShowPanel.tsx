@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import {
   Heart,
   Calendar,
@@ -9,19 +9,26 @@ import {
   Sparkles,
   Play,
   RotateCcw,
+  LoaderCircle,
 } from "lucide-react";
-import {
-  PostShowData,
-  loadPostShowData,
-  generateMockPostShowData,
-  savePostShowData,
-} from "@/lib/postShowStorage";
+import { PostShowData, loadPostShowData } from "@/lib/postShowStorage";
+import { downloadSave } from "@/lib/saveManager";
 
 interface PostShowPanelProps {
   onRestart?: () => void;
+  onViewEpilogue?: () => void;
+  epilogueGenerating?: boolean;
 }
 
-function TimelineItem({ day, description, type }: { day: number; description: string; type: string }) {
+function TimelineItem({
+  day,
+  description,
+  type,
+}: {
+  day: number;
+  description: string;
+  type: string;
+}) {
   const typeColors: Record<string, string> = {
     message: "bg-pink-100 text-pink-600",
     date: "bg-purple-100 text-purple-600",
@@ -45,7 +52,9 @@ function TimelineItem({ day, description, type }: { day: number; description: st
       </div>
       <div className="flex-1 pb-4">
         <div className="flex items-center gap-2 mb-1">
-          <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${typeColors[type] || typeColors.action}`}>
+          <span
+            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${typeColors[type] || typeColors.action}`}
+          >
             {typeLabels[type] || type}
           </span>
           <span className="text-xs text-[#8b7a8c]">Day{day}</span>
@@ -56,18 +65,16 @@ function TimelineItem({ day, description, type }: { day: number; description: st
   );
 }
 
-export function PostShowPanel({ onRestart }: PostShowPanelProps) {
+export function PostShowPanel({
+  onRestart,
+  onViewEpilogue,
+  epilogueGenerating,
+}: PostShowPanelProps) {
   const [data, setData] = useState<PostShowData | null>(null);
   const [activeTab, setActiveTab] = useState("summary");
 
   useEffect(() => {
-    let postShowData = loadPostShowData();
-    
-    if (!postShowData.playerChoices.length) {
-      postShowData = generateMockPostShowData();
-      savePostShowData(postShowData);
-    }
-    
+    const postShowData = loadPostShowData();
     setData(postShowData);
   }, []);
 
@@ -95,9 +102,7 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 mb-4">
                 <Heart className="h-10 w-10 text-white" />
               </div>
-              <h3 className="text-2xl font-bold text-[#312938] mb-2">
-                后日谈
-              </h3>
+              <h3 className="text-2xl font-bold text-[#312938] mb-2">后日谈</h3>
               <p className="text-[#7a6b7d]">《换乘恋爱》录制结束</p>
             </div>
 
@@ -111,8 +116,12 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
                   <p className="text-xl font-bold text-[#312938] mb-2">
                     {data.finalCouple.playerChoice}
                   </p>
-                  <p className={`text-sm ${data.finalCouple.mutualChoice ? "text-green-600" : "text-orange-600"}`}>
-                    {data.finalCouple.mutualChoice ? "❤️ 双向奔赴！" : "💔 遗憾错过"}
+                  <p
+                    className={`text-sm ${data.finalCouple.mutualChoice ? "text-green-600" : "text-orange-600"}`}
+                  >
+                    {data.finalCouple.mutualChoice
+                      ? "❤️ 双向奔赴！"
+                      : "💔 遗憾错过"}
                   </p>
                 </div>
               </div>
@@ -159,25 +168,41 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
         return (
           <div className="space-y-4">
             <h4 className="font-semibold text-[#5f5566]">热门帖子</h4>
+            <div className="stagger-parent space-y-4">
             {data.forumHighlights.map((post, index) => (
-              <div key={index} className="rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 p-4">
+              <div
+                key={index}
+                className="rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 p-4"
+                style={{ "--i": index } as CSSProperties}
+              >
                 <div className="flex items-start justify-between">
                   <div>
-                    <h5 className="font-semibold text-[#312938]">{post.title}</h5>
+                    <h5 className="font-semibold text-[#312938]">
+                      {post.title}
+                    </h5>
                     <p className="text-sm text-[#7a6b7d] mt-1">Day{post.day}</p>
                   </div>
-                  <span className="text-xs text-[#8b7a8c]">{post.likes} 点赞</span>
+                  <span className="text-xs text-[#8b7a8c]">
+                    {post.likes} 点赞
+                  </span>
                 </div>
                 <p className="text-sm text-[#4c4252] mt-2">{post.content}</p>
               </div>
             ))}
+            </div>
 
             <div className="mt-6">
               <h4 className="font-semibold text-[#5f5566] mb-3">粉丝反应</h4>
-              <div className="space-y-2">
-                {data.fanReactions.map((reaction) => (
-                  <div key={reaction.id} className="flex items-start gap-2 p-3 bg-white rounded-lg">
-                    <span className="text-lg">{reaction.type === "emoji" ? reaction.content : "💬"}</span>
+              <div className="stagger-parent space-y-2">
+                {data.fanReactions.map((reaction, index) => (
+                  <div
+                    key={reaction.id}
+                    className="flex items-start gap-2 p-3 bg-white rounded-lg"
+                    style={{ "--i": index } as CSSProperties}
+                  >
+                    <span className="text-lg">
+                      {reaction.type === "emoji" ? reaction.content : "💬"}
+                    </span>
                     <div>
                       <p className="text-sm text-[#4c4252]">
                         {reaction.type === "emoji" ? "" : reaction.content}
@@ -197,15 +222,25 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
         return (
           <div className="space-y-4">
             <h4 className="font-semibold text-[#5f5566]">观察室嘉宾点评</h4>
+            <div className="stagger-parent space-y-4">
             {data.observationHighlights.map((highlight, index) => (
-              <div key={index} className="rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 p-4">
+              <div
+                key={index}
+                className="rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 p-4"
+                style={{ "--i": index } as CSSProperties}
+              >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-[#5f5566]">{highlight.guestName}</span>
-                  <span className="text-xs text-[#8b7a8c]">Day{highlight.day}</span>
+                  <span className="font-semibold text-[#5f5566]">
+                    {highlight.guestName}
+                  </span>
+                  <span className="text-xs text-[#8b7a8c]">
+                    Day{highlight.day}
+                  </span>
                 </div>
                 <p className="text-sm text-[#4c4252]">{highlight.comment}</p>
               </div>
             ))}
+            </div>
           </div>
         );
 
@@ -225,13 +260,13 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
           <p className="text-[#7a6b7d]">后日谈</p>
         </div>
 
-        <div className="glass-panel rounded-xl p-6">
+        <div className="glass-panel anim-fade-in-up rounded-xl p-6">
           <div className="flex flex-wrap justify-center gap-2 mb-6">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+                className={`press-feedback flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
                   activeTab === tab.id
                     ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg"
                     : "bg-white text-[#7a6b7d] hover:bg-purple-50"
@@ -243,20 +278,44 @@ export function PostShowPanel({ onRestart }: PostShowPanelProps) {
             ))}
           </div>
 
-          {renderContent()}
+          <div key={activeTab} className="anim-fade-in">
+            {renderContent()}
+          </div>
 
           <div className="mt-8 pt-6 border-t border-purple-100">
             <div className="flex gap-4">
+              {onViewEpilogue && (
+                <button
+                  onClick={onViewEpilogue}
+                  disabled={epilogueGenerating}
+                  className="press-feedback flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {epilogueGenerating ? (
+                    <>
+                      <LoaderCircle className="h-5 w-5 animate-spin" />
+                      正在生成后日谈...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-5 w-5" />
+                      查看后日谈
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 onClick={onRestart}
-                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl"
+                className="press-feedback flex-1 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl"
               >
                 <RotateCcw className="h-5 w-5" />
                 重新开始
               </button>
-              <button className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-4 font-semibold text-[#5f5566] shadow-lg transition-all hover:bg-purple-50">
+              <button
+                onClick={downloadSave}
+                className="press-feedback flex-1 flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-4 font-semibold text-[#5f5566] shadow-lg transition-all hover:bg-purple-50"
+              >
                 <Play className="h-5 w-5" />
-                观看回放
+                导出存档
               </button>
             </div>
           </div>

@@ -11,6 +11,8 @@ export type StepId =
   | "day0"
   | "day1";
 
+import type { FemaleCastMember } from "@/lib/femaleCastRegistry";
+
 export type ApiConfig = {
   baseUrl: string;
   apiKey: string;
@@ -68,6 +70,9 @@ export type PreMeetingInterview = {
   answers: InterviewAnswer[];
 };
 
+/** 预声明，避免循环引用（FemaleCastMember 定义在 femaleCastRegistry 中）。 */
+/* 类型已从 femaleCastRegistry 导入，见下方 re-export。 */
+
 export type GameSave = {
   api: ApiConfig;
   player: PlayerProfile;
@@ -76,6 +81,8 @@ export type GameSave = {
   unsentLetter: UnsentLetter;
   xIntroLetterMaterial: XIntroLetterMaterial;
   preMeetingInterview: PreMeetingInterview;
+  /** B7 女嘉宾抽取结果（P0-1：5 位女性出演者名单，Day1 起注入提示词）。 */
+  selectedFemaleCast: FemaleCastMember[];
 };
 
 export type SaveEnvelope = {
@@ -85,58 +92,15 @@ export type SaveEnvelope = {
   data: GameSave;
 };
 
-export type MaleCast = {
-  name: string;
-  mbti: string;
-  labels: string[];
-  attachmentStyle: string;
-  expression: string;
-};
+// 男性出演者数据已收敛到单一来源 src/lib/characterRegistry.ts。
+// 此处仅 re-export，保证全部 `import { MALE_CAST } from "@/types/game"` 的引用点不变。
+export type { MaleCast } from "@/lib/characterRegistry";
+export { maleCast as MALE_CAST } from "@/lib/characterRegistry";
 
-export const MALE_CAST: MaleCast[] = [
-  {
-    name: "金泳勋",
-    mbti: "INFP",
-    labels: ["慢热", "冷都男", "细腻"],
-    attachmentStyle: "回避型",
-    expression: "观察、记住细节",
-  },
-  {
-    name: "李贤在",
-    mbti: "ENFP",
-    labels: ["阳光", "外向", "幽默"],
-    attachmentStyle: "安全型",
-    expression: "言语肯定、陪伴",
-  },
-  {
-    name: "李柱延",
-    mbti: "ISTJ",
-    labels: ["理性", "稳重", "克制"],
-    attachmentStyle: "回避型",
-    expression: "实际行动、冷静分析",
-  },
-  {
-    name: "池昌民(Q)",
-    mbti: "ENTP",
-    labels: ["调皮", "戏谑", "聪明"],
-    attachmentStyle: "焦虑型",
-    expression: "调侃、幽默",
-  },
-  {
-    name: "金善旴",
-    mbti: "ISFJ",
-    labels: ["温柔", "共情力强", "照顾型"],
-    attachmentStyle: "安全型",
-    expression: "陪伴、服务",
-  },
-  {
-    name: "孙英宰(Eric)",
-    mbti: "ESTP",
-    labels: ["行动派", "热情", "冒险型"],
-    attachmentStyle: "焦虑型",
-    expression: "行动、冒险共享",
-  },
-];
+/**
+ * 女性出演者类型，引用自 femaleCastRegistry（B7）。
+ * Day1 起注入提示词的 5 位女嘉宾名单，含姓名、MBTI、简短标签（不含 X 配对至Day14）。
+ */
 
 export const PRE_MEETING_QUESTIONS = [
   "为什么参加节目？",

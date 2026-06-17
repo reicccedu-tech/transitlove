@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Check,
   ClipboardPenLine,
+  Eye,
+  EyeOff,
   FileHeart,
   Heart,
   KeyRound,
@@ -13,6 +15,7 @@ import {
   Save,
   Sparkles,
   TestTube2,
+  TriangleAlert,
   UserRound,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -53,6 +56,10 @@ type TextFieldProps = {
   type?: string;
   multiline?: boolean;
   rows?: number;
+  required?: boolean;
+  error?: string;
+  onBlur?: () => void;
+  revealable?: boolean;
 };
 
 function cx(...classes: Array<string | false | null | undefined>) {
@@ -308,7 +315,7 @@ export function OnboardingFlow() {
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <nav className="mt-5 space-y-2" aria-label="报名流程">
+              <nav className="stagger-parent mt-5 space-y-2" aria-label="报名流程">
                 {FLOW_STEPS.map((step, index) => {
                   const isActive = step.id === currentStep;
                   const isDone =
@@ -320,8 +327,9 @@ export function OnboardingFlow() {
                       key={step.id}
                       type="button"
                       onClick={() => setCurrentStep(step.id)}
+                      style={{ ["--i" as string]: index }}
                       className={cx(
-                        "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition",
+                        "press-feedback flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition",
                         isActive
                           ? "bg-white/78 shadow-soft"
                           : "hover:bg-white/48",
@@ -351,7 +359,10 @@ export function OnboardingFlow() {
               </nav>
             </aside>
 
-            <section className="glass-panel scrollbar-soft min-h-[680px] rounded-xl p-5 sm:p-7 lg:p-8">
+            <section
+              key={currentStep}
+              className="glass-panel scrollbar-soft anim-fade-in min-h-[680px] rounded-xl p-5 sm:p-7 lg:p-8"
+            >
               {currentStep === "api" && (
                 <ApiStep
                   game={game}
@@ -398,21 +409,31 @@ export function OnboardingFlow() {
                 <button
                   type="button"
                   onClick={goBack}
-                  className="secondary-button inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+                  className="secondary-button press-feedback inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   返回
                 </button>
                 {currentStep !== "complete" && (
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    disabled={!canContinue}
-                    className="primary-button inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
-                  >
-                    保存并继续
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      disabled={!canContinue}
+                      className="primary-button press-feedback inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+                    >
+                      保存并继续
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    {!canContinue && (
+                      <span
+                        role="status"
+                        className="text-xs font-medium text-[#8a7d92]"
+                      >
+                        请完成本步全部必填项后继续
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
               )}
@@ -427,7 +448,7 @@ export function OnboardingFlow() {
 function LandingScreen({ onStart }: { onStart: () => void }) {
   return (
     <section className="grid flex-1 items-end gap-6 pb-8 pt-12 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center lg:pb-12 lg:pt-8">
-      <div className="max-w-3xl pb-4">
+      <div className="anim-fade-in-up max-w-3xl pb-4">
         <p className="mb-4 inline-flex rounded-full bg-white/62 px-4 py-2 text-sm font-semibold text-[#6a5a70] shadow-soft backdrop-blur">
           Pre-recording Day
         </p>
@@ -439,7 +460,7 @@ function LandingScreen({ onStart }: { onStart: () => void }) {
         </p>
       </div>
 
-      <div className="glass-panel rounded-xl p-5 sm:p-6">
+      <div className="glass-panel anim-fade-in-up rounded-xl p-5 sm:p-6" style={{ animationDelay: "120ms" }}>
         <div className="flex items-start gap-3">
           <span className="step-dot flex h-11 w-11 shrink-0 items-center justify-center rounded-lg">
             <ClipboardPenLine className="h-5 w-5" aria-hidden="true" />
@@ -454,7 +475,7 @@ function LandingScreen({ onStart }: { onStart: () => void }) {
         <button
           type="button"
           onClick={onStart}
-          className="primary-button mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-5 text-base font-semibold"
+          className="primary-button press-feedback mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-5 text-base font-semibold"
         >
           开始报名
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -496,28 +517,80 @@ function TextField({
   type = "text",
   multiline = false,
   rows = 4,
+  required = false,
+  error,
+  onBlur,
+  revealable = false,
 }: TextFieldProps) {
+  const [revealed, setRevealed] = useState(false);
+  const hasError = Boolean(error);
+  const effectiveType = revealable && revealed ? "text" : type;
+  const inputClass = cx(
+    "soft-input min-h-11 rounded-lg px-4 text-sm",
+    revealable && "pr-12",
+    hasError && "input-invalid",
+  );
+
   return (
     <label className="block">
       <span className="mb-2 block text-sm font-semibold text-[#4c4252]">
         {label}
+        {required && <span className="ml-1 text-[#c0698a]" aria-hidden="true">*</span>}
       </span>
       {multiline ? (
         <textarea
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           placeholder={placeholder}
           rows={rows}
-          className="soft-input min-h-28 resize-y rounded-lg px-4 py-3 text-sm leading-6"
+          aria-invalid={hasError}
+          className={cx(
+            "soft-input min-h-28 resize-y rounded-lg px-4 py-3 text-sm leading-6",
+            hasError && "input-invalid",
+          )}
         />
+      ) : revealable ? (
+        <span className="relative block">
+          <input
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+            placeholder={placeholder}
+            type={effectiveType}
+            aria-invalid={hasError}
+            className={inputClass}
+          />
+          <button
+            type="button"
+            onClick={() => setRevealed((prev) => !prev)}
+            aria-label={revealed ? "隐藏" : "显示"}
+            aria-pressed={revealed}
+            className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[#7c7182] transition hover:bg-white/60"
+          >
+            {revealed ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </span>
       ) : (
         <input
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           placeholder={placeholder}
-          type={type}
-          className="soft-input min-h-11 rounded-lg px-4 text-sm"
+          type={effectiveType}
+          aria-invalid={hasError}
+          className={inputClass}
         />
+      )}
+      {hasError && (
+        <span className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[#a24b68]">
+          <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+          {error}
+        </span>
       )}
     </label>
   );
@@ -613,6 +686,10 @@ function ApiStep({
   onTest: () => void;
 }) {
   const canTest = Boolean(game.api.baseUrl.trim() && game.api.apiKey.trim());
+  const [touched, setTouched] = useState<{ baseUrl: boolean; apiKey: boolean }>({
+    baseUrl: false,
+    apiKey: false,
+  });
 
   return (
     <div>
@@ -627,6 +704,13 @@ function ApiStep({
           value={game.api.baseUrl}
           onChange={(value) => onApiCredentialChange("baseUrl", value)}
           placeholder="https://api.openai.com/v1"
+          required
+          onBlur={() => setTouched((prev) => ({ ...prev, baseUrl: true }))}
+          error={
+            touched.baseUrl && !isFilled(game.api.baseUrl)
+              ? "请填写 API Base URL"
+              : undefined
+          }
         />
         <TextField
           label="API Key"
@@ -634,6 +718,14 @@ function ApiStep({
           onChange={(value) => onApiCredentialChange("apiKey", value)}
           placeholder="sk-..."
           type="password"
+          revealable
+          required
+          onBlur={() => setTouched((prev) => ({ ...prev, apiKey: true }))}
+          error={
+            touched.apiKey && !isFilled(game.api.apiKey)
+              ? "请填写 API Key"
+              : undefined
+          }
         />
         {modelOptions.length > 0 && (
           <label className="block">
@@ -1104,7 +1196,7 @@ function CompleteStep({ onEnterDay0 }: { onEnterDay0: () => void }) {
         <button
           type="button"
           onClick={onEnterDay0}
-          className="primary-button mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold"
+          className="primary-button press-feedback mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold anim-scale-in"
         >
           进入Day0
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

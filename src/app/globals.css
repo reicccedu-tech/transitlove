@@ -1,19 +1,14 @@
+/* 设计令牌与样式层（三层令牌 / 毛玻璃 / 动效）。
+   @import 必须位于所有规则之前（@tailwind 由 PostCSS 处理）。
+   令牌别名（--ink/--rose 等）由 tokens.css 统一提供，组件类零回退。 */
+@import "../styles/tokens.css";
+@import "../styles/glass.css";
+@import "../styles/motion.css";
+@import "../styles/modules.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root {
-  --ink: #333333;
-  --muted: #6d6473;
-  --line: rgba(255, 255, 255, 0.56);
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-strong: rgba(255, 255, 255, 0.9);
-  --rose: #ffb6c1;
-  --sky: #87cefa;
-  --lavender: #d8bfd8;
-  --mint: #b8eadc;
-  --champagne: #f2d7a6;
-}
 
 * {
   box-sizing: border-box;
@@ -111,6 +106,31 @@ button:disabled {
 
 .soft-input::placeholder {
   color: rgba(109, 100, 115, 0.62);
+}
+
+.soft-input.input-invalid {
+  border-color: rgba(184, 95, 130, 0.65);
+  background: rgba(255, 250, 252, 0.9);
+}
+
+.soft-input.input-invalid:focus {
+  border-color: rgba(184, 95, 130, 0.9);
+  box-shadow: 0 0 0 4px rgba(184, 95, 130, 0.16);
+}
+
+/* D5 可访问性：键盘聚焦统一焦点环（仅键盘导航显示，不可移除）。
+   色相沿用品牌天蓝，不引入红黑警报。 */
+:focus-visible {
+  outline: 2px solid rgba(135, 206, 250, 0.95);
+  outline-offset: 2px;
+}
+
+/* 触摸目标：交互元素键盘聚焦时确保不被裁切 */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible {
+  border-radius: 8px;
 }
 
 .primary-button {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import {
   MessageSquare,
   ThumbsUp,
@@ -23,14 +23,17 @@ import {
 interface ForumPanelProps {
   day: number;
   onComplete: () => void;
+  onRefreshAI?: () => void;
 }
 
 function PostCard({
   post,
+  index = 0,
   onLike,
   onAddComment,
 }: {
   post: ForumPost;
+  index?: number;
   onLike: () => void;
   onAddComment: (content: string) => void;
 }) {
@@ -47,12 +50,16 @@ function PostCard({
   };
 
   return (
-    <div className="rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 p-4 mb-4">
+    <div
+      className="rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 p-4 mb-4"
+      style={{ "--i": index } as CSSProperties}
+    >
       <div className="flex items-start justify-between mb-2">
         <div>
           <h4 className="font-semibold text-[#312938]">{post.title}</h4>
           <p className="text-xs text-[#8b7a8c]">
-            {post.author} · Day{post.day} · {new Date(post.createdAt).toLocaleDateString()}
+            {post.author} · Day{post.day} ·{" "}
+            {new Date(post.createdAt).toLocaleDateString()}
           </p>
         </div>
         <span className="inline-flex items-center gap-1 text-xs text-[#7a6b7d]">
@@ -152,14 +159,15 @@ function PostCard({
   );
 }
 
-export function ForumPanel({ day, onComplete }: ForumPanelProps) {
+export function ForumPanel({ day, onComplete, onRefreshAI }: ForumPanelProps) {
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const forumState = loadForumState();
     const dayPosts = getHotPosts(5);
-    
+
     if (dayPosts.length === 0) {
       const mockPosts = generateMockPosts(day);
       mockPosts.forEach((post) => addPost(post));
@@ -174,8 +182,8 @@ export function ForumPanel({ day, onComplete }: ForumPanelProps) {
     likePost(postId);
     setPosts((prev) =>
       prev.map((post) =>
-        post.id === postId ? { ...post, likes: post.likes + 1 } : post
-      )
+        post.id === postId ? { ...post, likes: post.likes + 1 } : post,
+      ),
     );
   };
 
@@ -197,21 +205,34 @@ export function ForumPanel({ day, onComplete }: ForumPanelProps) {
                 },
               ],
             }
-          : post
-      )
+          : post,
+      ),
     );
   };
 
-  const handleRefresh = () => {
-    setLoading(true);
-    const mockPosts = generateMockPosts(day);
-    mockPosts.forEach((post) => addPost(post));
-    setPosts((prev) => [...mockPosts, ...prev].slice(0, 10));
-    setLoading(false);
+  const handleRefresh = async () => {
+    if (onRefreshAI) {
+      setRefreshing(true);
+      try {
+        await onRefreshAI();
+        // Re-read from storage after AI generation
+        const dayPosts = getHotPosts(5);
+        setPosts(dayPosts);
+      } finally {
+        setRefreshing(false);
+      }
+    } else {
+      // Fallback to mock data
+      setRefreshing(true);
+      const mockPosts = generateMockPosts(day);
+      mockPosts.forEach((post) => addPost(post));
+      setPosts((prev) => [...mockPosts, ...prev].slice(0, 10));
+      setRefreshing(false);
+    }
   };
 
   return (
-    <section className="glass-panel rounded-xl p-5">
+    <section className="glass-panel anim-slide-up rounded-xl p-5">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-[#c084fc]" />
@@ -222,10 +243,13 @@ export function ForumPanel({ day, onComplete }: ForumPanelProps) {
         </div>
         <button
           onClick={handleRefresh}
-          className="flex items-center gap-1 text-sm text-[#7a6b7d] hover:text-purple-500 transition-colors"
+          disabled={refreshing}
+          className="flex items-center gap-1 text-sm text-[#7a6b7d] hover:text-purple-500 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          刷新
+          <RefreshCw
+            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+          />
+          {refreshing ? "生成中..." : "刷新"}
         </button>
       </div>
 
@@ -234,17 +258,18 @@ export function ForumPanel({ day, onComplete }: ForumPanelProps) {
           <RefreshCw className="h-8 w-8 text-purple-500 animate-spin" />
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="stagger-parent space-y-2">
           {posts.length === 0 ? (
             <div className="text-center py-8">
               <MessageSquare className="h-12 w-12 text-[#d1d5db] mx-auto mb-3" />
               <p className="text-sm text-[#8b7a8c]">暂无帖子</p>
             </div>
           ) : (
-            posts.map((post) => (
+            posts.map((post, i) => (
               <PostCard
                 key={post.id}
                 post={post}
+                index={i}
                 onLike={() => handleLike(post.id)}
                 onAddComment={(content) => handleAddComment(post.id, content)}
               />
@@ -255,9 +280,9 @@ export function ForumPanel({ day, onComplete }: ForumPanelProps) {
 
       <button
         onClick={onComplete}
-        className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl"
+        className="press-feedback mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 px-6 py-4 font-semibold text-white shadow-lg transition-all hover:shadow-xl"
       >
-        返回节目
+        继续
       </button>
     </section>
   );

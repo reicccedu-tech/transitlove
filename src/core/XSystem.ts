@@ -1,3 +1,6 @@
+import { getMaleCastNames } from "@/lib/characterRegistry";
+import { safeSetItem } from "@/lib/safeStorage";
+
 export interface ClueEntry {
   id: string;
   day: number;
@@ -58,23 +61,14 @@ export function saveXSystemState(state: XSystemState) {
     return;
   }
 
-  window.localStorage.setItem(
-    X_SYSTEM_STORAGE_KEY,
-    JSON.stringify(state),
-  );
+  // F1：失败不静默——配额超限经 safeSetItem 浮出到 StorageErrorToast。
+  safeSetItem(X_SYSTEM_STORAGE_KEY, JSON.stringify(state));
 }
 
 export function initializeXRelationships(playerXName: string): XSystemState {
   const state = createEmptyXSystemState();
-  
-  const castNames = [
-    "金泳勋",
-    "李贤在",
-    "李柱延",
-    "池昌民(Q)",
-    "金善旴",
-    "孙英宰(Eric)",
-  ];
+
+  const castNames = getMaleCastNames();
 
   const otherXNames = [...castNames];
   const playerIndex = otherXNames.indexOf(playerXName);
@@ -105,9 +99,9 @@ export function addXClue(
   clueType: "weak" | "medium" | "strong" = "weak",
 ): XSystemState {
   const state = loadXSystemState();
-  
+
   const confidence = clueType === "weak" ? 20 : clueType === "medium" ? 40 : 60;
-  
+
   const newClue: ClueEntry = {
     id: `${day}-${Date.now()}`,
     day,
@@ -120,9 +114,15 @@ export function addXClue(
   };
 
   state.clues.push(newClue);
-  
-  const totalConfidence = state.clues.reduce((sum, clue) => sum + clue.confidence, 0);
-  state.xClueLevel = Math.min(Math.floor(totalConfidence / state.clues.length), 100);
+
+  const totalConfidence = state.clues.reduce(
+    (sum, clue) => sum + clue.confidence,
+    0,
+  );
+  state.xClueLevel = Math.min(
+    Math.floor(totalConfidence / state.clues.length),
+    100,
+  );
 
   saveXSystemState(state);
   return state;

@@ -1,3 +1,5 @@
+import { safeSetItem } from "./safeStorage";
+
 export interface ObservationEffects {
   audienceAffinity?: number;
   emotionalEnergy?: number;
@@ -50,10 +52,8 @@ export function saveObservationRoom(room: ObservationRoom) {
     return;
   }
 
-  window.localStorage.setItem(
-    OBSERVATION_STORAGE_KEY,
-    JSON.stringify(room),
-  );
+  // F1：失败不静默——配额超限经 safeSetItem 浮出到 StorageErrorToast。
+  safeSetItem(OBSERVATION_STORAGE_KEY, JSON.stringify(room));
 }
 
 export function addObservationEntry(entry: ObservationEntry): ObservationRoom {
@@ -73,8 +73,5 @@ export function getObservationsByDay(day: number): ObservationEntry[] {
 
 export function getLatestObservations(count: number = 5): ObservationEntry[] {
   const room = loadObservationRoom();
-  return room.entries
-    .slice()
-    .reverse()
-    .slice(0, count);
+  return room.entries.slice().reverse().slice(0, count);
 }

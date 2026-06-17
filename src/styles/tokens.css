@@ -1,0 +1,115 @@
+/* ============================================================
+   tokens.css — 《换乘恋爱》〈TheBoyZ〉设计令牌（三层架构）
+   依据 docs/08_UI设计规范.md v2 §1。
+   组织：原始值(primitive) → 语义(semantic) → 组件(component)。
+   组件内禁止散落硬编码色值，统一引用本文件变量。
+   ============================================================ */
+
+:root {
+  /* ===== 第一层：原始令牌（primitive） ===== */
+  --pink-300: #ffb6c1; /* 樱粉 */
+  --blue-300: #87cefa; /* 天蓝 */
+  --purple-200: #d8bfd8; /* 淡紫 */
+  --pink-500: #f472b6; /* 心动强调粉 */
+  --mint-300: #b8eadc; /* 薄荷（辅助） */
+  --champagne-300: #f2d7a6; /* 香槟（辅助） */
+  --gray-900: #333333;
+  --gray-600: #6b7280;
+  --gray-500: #6d6473; /* 项目既有次级文字色相 */
+  --white: #ffffff;
+
+  /* 暗夜原始令牌（X Room / 夜间采访 / 失温场景使用） */
+  --night-bg-1: #2a2440;
+  --night-bg-2: #1f2540;
+  --night-surface: rgba(40, 36, 64, 0.78);
+  --night-surface-strong: rgba(46, 42, 72, 0.9);
+  --night-text-primary: #ece7f5;
+  --night-text-secondary: #b3aac6;
+  --night-border: rgba(216, 191, 216, 0.28);
+
+  /* ===== 第二层：语义令牌（semantic） ===== */
+  --color-bg-base: #fbf7fb;
+  --color-bg-gradient: linear-gradient(
+    135deg,
+    var(--pink-300),
+    var(--purple-200),
+    var(--blue-300)
+  );
+  --color-surface-glass: rgba(255, 255, 255, 0.78); /* 毛玻璃卡片底 */
+  --color-surface-glass-strong: rgba(255, 255, 255, 0.9); /* 正文阅读卡片底（红线 ≥0.85，保证可读性） */
+  --color-surface-glass-quiet: rgba(255, 255, 255, 0.58); /* 弱化容器（非正文） */
+  --color-text-primary: var(--gray-900);
+  --color-text-secondary: var(--gray-500);
+  --color-text-muted: rgba(109, 100, 115, 0.62);
+  --color-accent: var(--pink-500); /* 心动 / 主 CTA */
+  --color-accent-soft: var(--pink-300); /* 心动柔和态 */
+  --color-accent-cool: var(--blue-300); /* 冷静 / 理智系统 / 次要 */
+  --color-danger: #e0556b; /* 修罗场 / 危险情绪（仅强情绪节点与破坏性操作） */
+  --color-danger-soft: rgba(224, 85, 107, 0.16);
+  --color-success: #5bbfa0;
+  --color-border-glass: rgba(255, 255, 255, 0.56);
+  --color-border-input: rgba(129, 105, 144, 0.2);
+  --color-focus-ring: rgba(135, 206, 250, 0.95);
+
+  /* ===== 第三层：组件令牌（component） ===== */
+  --button-bg: linear-gradient(135deg, var(--pink-300), var(--blue-300));
+  --button-text: #2f2936;
+  --card-radius: 16px;
+  --button-radius: 10px;
+  --input-radius: 10px;
+  /* 阴影统一带品牌色相（粉/蓝），禁止随机阴影值 */
+  --card-shadow: 0 18px 60px rgba(78, 63, 92, 0.16);
+  --card-shadow-soft: 0 10px 30px rgba(78, 63, 92, 0.12);
+  --button-shadow: 0 10px 26px rgba(135, 155, 204, 0.26);
+  --button-shadow-hover: 0 14px 32px rgba(135, 155, 204, 0.32);
+  --accent-shadow: 0 4px 16px rgba(244, 114, 182, 0.12), 0 2px 8px rgba(135, 206, 250, 0.1);
+  --focus-ring: 0 0 0 2px var(--color-focus-ring);
+  --glass-blur: 16px;
+  --glass-blur-strong: 22px;
+  --glass-border: 1px solid var(--color-border-glass);
+
+  /* 等宽数字（属性 / 天数 / 倒计时 防跳动） */
+  --font-numeric: "Inter", "Roboto", sans-serif;
+}
+
+/* ============================================================
+   暗夜场景变体：data-scene="night"
+   用于夜间采访 / X Room。底色转深紫蓝、文字转浅色，
+   对比度单独校验，不是简单反色（docs/08 §1 / §九）。
+   ============================================================ */
+[data-scene="night"] {
+  --color-bg-base: var(--night-bg-2);
+  --color-bg-gradient: linear-gradient(
+    135deg,
+    var(--night-bg-1),
+    var(--night-bg-2)
+  );
+  --color-surface-glass: var(--night-surface);
+  --color-surface-glass-strong: var(--night-surface-strong);
+  --color-surface-glass-quiet: rgba(40, 36, 64, 0.6);
+  --color-text-primary: var(--night-text-primary);
+  --color-text-secondary: var(--night-text-secondary);
+  --color-text-muted: rgba(179, 170, 198, 0.62);
+  --color-border-glass: var(--night-border);
+  --button-text: var(--night-text-primary);
+  --card-shadow: 0 18px 60px rgba(12, 10, 28, 0.5);
+  --card-shadow-soft: 0 10px 30px rgba(12, 10, 28, 0.42);
+}
+
+/* ============================================================
+   兼容别名：保留项目既有变量名，全部重定向到新语义令牌，
+   保证现有组件 / 既有类（.glass-panel/.primary-button 等）视觉零回退。
+   后续批次可逐步把组件改为直接引用 --color-* 令牌。
+   ============================================================ */
+:root {
+  --ink: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --line: var(--color-border-glass);
+  --glass: var(--color-surface-glass);
+  --glass-strong: var(--color-surface-glass-strong);
+  --rose: var(--pink-300);
+  --sky: var(--blue-300);
+  --lavender: var(--purple-200);
+  --mint: var(--mint-300);
+  --champagne: var(--champagne-300);
+}

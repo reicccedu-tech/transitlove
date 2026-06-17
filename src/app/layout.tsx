@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import StorageErrorToast from "@/components/StorageErrorToast";
 
 export const metadata: Metadata = {
   title: "换乘恋爱 | Transit Love",
@@ -13,7 +14,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body>{children}</body>
+      <body>
+        {children}
+        <StorageErrorToast />
+      </body>
     </html>
   );
 }
